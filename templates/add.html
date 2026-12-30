@@ -1,0 +1,50 @@
+{% extends "index.html" %}
+{% block title %}{% block heading %}Add Student{% endblock %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="glass p-4 fade-up">
+      <h2 class="fw-bold mb-4">{{ self.heading() }}</h2>
+      <form method="post" class="row g-3">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <div class="col-md-6">
+          <label class="form-label" for="usn">USN</label>
+          <input class="form-control text-uppercase" id="usn" name="usn" value="{{ s.get('usn', '') }}"
+                 pattern="[A-Za-z0-9]{5,15}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="name">Full name</label>
+          <input class="form-control" id="name" name="name" value="{{ s.get('name', '') }}" maxlength="60" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="department">Department</label>
+          <select class="form-select" id="department" name="department" required>
+            <option value="">Choose...</option>
+            {% for d in departments %}<option value="{{ d }}" {{ 'selected' if d == s.get('department') }}>{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="semester">Semester</label>
+          <select class="form-select" id="semester" name="semester" required>
+            <option value="">Choose...</option>
+            {% for n in semesters %}<option value="{{ n }}" {{ 'selected' if n|string == s.get('semester')|string }}>{{ n }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="email">Email</label>
+          <input type="email" class="form-control" id="email" name="email" value="{{ s.get('email', '') }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="phone">Phone</label>
+          <input type="tel" class="form-control" id="phone" name="phone" value="{{ s.get('phone', '') }}"
+                 pattern="[0-9]{10}" maxlength="10" required>
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <button class="btn btn-primary">{% block button %}Save Student{% endblock %}</button>
+          <a class="btn btn-outline-secondary" href="{{ url_for('view') }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "index.html" %} {% block title %}Home{% endblock %} {% block content
+%}
+<div class="row align-items-center g-4">
+  <div class="col-lg-7 fade-up">
+    <h1 class="fw-bold">
+      Hello, <span class="gradient-text">{{ session.user|title }}</span>
+    </h1>
+    <p class="text-secondary">What would you like to do today?</p>
+    <div class="d-flex gap-3">
+      <div class="glass p-3">
+        <h2 class="mb-0" data-count="{{ total }}">0</h2>
+        <small>Students</small>
+      </div>
+      <div class="glass p-3">
+        <h2 class="mb-0" data-count="{{ departments }}">0</h2>
+        <small>Departments</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5"><div id="hero" class="scene"></div></div>
+</div>
+
+<div class="row g-4 mt-2">
+  {% set cards = [('view', 'people', 'Student Records', 'Search, filter and
+  browse students.'), ('dashboard', 'graph-up', 'Analytics', 'Department and
+  semester insights.')] %} {% if session.role == 'admin' %} {% set cards = cards
+  + [('add', 'person-plus', 'Add Student', 'Register a new student.')] %} {%
+  endif %} {% for endpoint, icon, title, text in cards %}
+  <div
+    class="col-md-4 fade-up"
+    style="animation-delay: {{ loop.index0 * 0.12 }}s"
+  >
+    <a href="{{ url_for(endpoint) }}" class="text-decoration-none text-reset">
+      <div class="glass lift p-4 h-100">
+        <i class="bi bi-{{ icon }} fs-1 text-primary"></i>
+        <h4 class="mt-2">{{ title }}</h4>
+        <p class="text-secondary mb-0">{{ text }}</p>
+      </div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

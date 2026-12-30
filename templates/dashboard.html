@@ -1,0 +1,185 @@
+{% extends "index.html" %} {% block title %}Dashboard{% endblock %} {% block
+content %}
+<h2 class="fw-bold mb-4 fade-up">
+  <i class="bi bi-speedometer2"></i> Analytics Dashboard
+</h2>
+
+<div class="row g-3 mb-3">
+  {% for label, value in [('Total Students', total), ('Active Departments',
+  active_depts)] %}
+  <div class="col-md-4 fade-up">
+    <div class="glass lift p-3">
+      <small class="text-secondary">{{ label }}</small>
+      <h2 class="mb-0" data-count="{{ value }}">0</h2>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="col-md-4 fade-up">
+    <div class="glass lift p-3">
+      <small class="text-secondary">Largest Department</small>
+      <h2 class="mb-0">{{ top_dept }}</h2>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="glass p-3 h-100 fade-up">
+      <h5>Students by Department</h5>
+      <canvas id="deptBar"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="glass p-3 h-100 fade-up">
+      <h5>Department Share</h5>
+      <canvas id="deptPie"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="glass p-3 h-100 fade-up">
+      <h5>Semester-wise Trend</h5>
+      <canvas id="semLine"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="glass p-3 h-100 fade-up">
+      <h5>Semester Statistics</h5>
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Sem</th>
+            <th>Students</th>
+            <th class="w-50">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for count in sem_counts %} {% set pct = (count * 100 /
+          total)|round(1) if total else 0 %}
+          <tr>
+            <td>{{ semesters[loop.index0] }}</td>
+            <td>{{ count }}</td>
+            <td>
+              <div
+                class="progress"
+                role="progressbar"
+                aria-label="Share"
+                aria-valuenow="{{ pct }}"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div
+                  class="progress-bar progress-bar-striped progress-bar-animated"
+                  style="width: {{ pct }}%"
+                ></div>
+              </div>
+              <small>{{ pct }}%</small>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="glass p-3 fade-up">
+      <h5>
+        3D Department View
+        <small class="text-secondary">(drag to rotate)</small>
+      </h5>
+      <div
+        id="bars3d"
+        class="scene"
+        style="height: 420px; cursor: grab; touch-action: pan-y"
+      ></div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const depts = {{ departments|tojson }};
+  const deptCounts = {{ dept_counts|tojson }};
+  const semLabels = {{ semesters|tojson }}.map(s => 'Sem ' + s);
+  const semCounts = {{ sem_counts|tojson }};
+  const colors = ['#4dabf7', '#9775fa', '#f783ac', '#ffd43b', '#69db7c', '#ffa94d', '#3bc9db'];
+
+  // 3D bar chart (drawn first, so it works even if Chart.js fails to load)
+  const box = document.getElementById('bars3d');
+  const s3 = stage(box, 15);
+  if (s3) {
+    const group = new THREE.Group();
+    const max = Math.max(...deptCounts, 1);
+    function label(text) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(text, 128, 44);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+      sprite.scale.set(1.8, 0.45, 1);
+      return sprite;
+    }
+    const bars = depts.map((name, i) => {
+      const h = Math.max(deptCounts[i] / max * 6, 0.05);
+      const x = (i - (depts.length - 1) / 2) * 1.6;
+      const geo = new THREE.BoxGeometry(1, h, 1);
+      geo.translate(0, h / 2, 0);
+      const bar = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colors[i] }));
+      bar.position.set(x, -3, 0);
+      const tag = label(`${name}: ${deptCounts[i]}`);
+      tag.position.set(x, -3.5 - (i % 2) * 0.45, 0.8);
+      group.add(bar, tag);
+      return bar;
+    });
+    const grid = new THREE.GridHelper(13, 13, 0x6ea8fe, 0x334466);
+    grid.position.y = -3;
+    group.add(grid);
+    const light = new THREE.DirectionalLight(0xffffff, 0.9);
+    light.position.set(4, 8, 6);
+    s3.scene.add(group, light, new THREE.AmbientLight(0xffffff, 0.55));
+    s3.camera.position.set(0, 2, 15);
+    s3.camera.lookAt(0, 0, 0);
+
+    // Keep the whole chart visible on narrow screens
+    const fit = () => s3.camera.zoom = Math.min(1, box.clientWidth / 750);
+    fit();
+    addEventListener('resize', () => { fit(); s3.camera.updateProjectionMatrix(); s3.resize(); });
+
+    let dragging = false, lastX = 0, angle = 0;
+    box.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
+    addEventListener('pointerup', () => dragging = false);
+    addEventListener('pointercancel', () => dragging = false);
+    addEventListener('pointermove', e => {
+      if (!dragging) return;
+      angle += (e.clientX - lastX) * 0.01;
+      lastX = e.clientX;
+      group.rotation.y = angle;
+      if (calm) s3.resize();
+    });
+    let start = null;
+    s3.run(t => {
+      start ??= t;
+      const grow = calm ? 1 : Math.min((t - start) / 1.2, 1);
+      bars.forEach(b => b.scale.y = Math.max(grow, 0.01));
+      group.rotation.y = dragging || calm ? angle : angle + Math.sin(t * 0.4) * 0.35;
+    });
+  }
+
+  // Chart.js graphs
+  if (window.Chart) {
+    Chart.defaults.color = '#cfd6e6';
+    Chart.defaults.borderColor = 'rgba(255,255,255,.1)';
+    const axis = { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                   plugins: { legend: { display: false } } };
+    new Chart(document.getElementById('deptBar'), { type: 'bar', options: axis,
+      data: { labels: depts, datasets: [{ label: 'Students', data: deptCounts,
+              backgroundColor: colors, borderRadius: 8 }] } });
+    new Chart(document.getElementById('deptPie'), { type: 'doughnut',
+      options: { plugins: { legend: { position: 'bottom' } } },
+      data: { labels: depts, datasets: [{ data: deptCounts, backgroundColor: colors, borderWidth: 0 }] } });
+    new Chart(document.getElementById('semLine'), { type: 'line', options: axis,
+      data: { labels: semLabels, datasets: [{ label: 'Students', data: semCounts, fill: true,
+              tension: 0.4, borderColor: '#6ea8fe', backgroundColor: 'rgba(110,168,254,.2)' }] } });
+  }
+</script>
+{% endblock %}
